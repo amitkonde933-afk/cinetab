@@ -3092,7 +3092,7 @@ function wireGoogleSearchBar() {
 }
 
 /* =========================================================
-   Top-Right Google Corner: Apps Grid & Multi-Account Gmail Switcher
+   Top-Right Google Corner: Apps Grid & Google Account Switcher
    ========================================================= */
 const GOOGLE_ACCOUNTS_KEY = 'cinetab_google_accounts_v1';
 
@@ -3402,6 +3402,14 @@ function wireGoogleCorner() {
       switcherBody.appendChild(row);
     });
 
+    // Official Google Account Chooser — lists ALL real signed-in Google accounts on Google's page
+    const allGoogleRow = document.createElement('a');
+    allGoogleRow.className = 'gc-gacc-row';
+    allGoogleRow.href = `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent('https://www.google.com/')}`;
+    allGoogleRow.rel = 'noopener noreferrer';
+    allGoogleRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.userCircle}</span><span class="gc-gacc-label">All signed-in Google accounts</span>`;
+    switcherBody.appendChild(allGoogleRow);
+
     // "+ Add another account" (official Google AddSession)
     const addSessionRow = document.createElement('a');
     addSessionRow.className = 'gc-gacc-row';
@@ -3494,7 +3502,7 @@ function wireGoogleCorner() {
     const inp = document.createElement('input');
     inp.type = 'email';
     inp.className = 'input';
-    inp.placeholder = 'Google email (you@gmail.com)';
+    inp.placeholder = 'Account email (name@example.com)';
     const addBtn = document.createElement('button');
     addBtn.type = 'submit';
     addBtn.className = 'chip-btn accent';
