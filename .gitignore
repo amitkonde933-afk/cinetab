@@ -1,0 +1,11 @@
+# OS & editor files
+.DS_Store
+Thumbs.db
+*.map
+__pycache__/
+*.pyc
+
+# Local packaged build artifacts (published via GitHub Releases instead)
+dist/
+*.zip
+*.zip.sha256

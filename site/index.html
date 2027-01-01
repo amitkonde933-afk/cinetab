@@ -1,0 +1,355 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>CineTab — Turn Chrome Into a Cinematic Gallery</title>
+  <meta name="description" content="Transform every Chrome New Tab into a cinematic gallery with adaptive wallpaper colors, frosted glass bookmark cards, live video scenes, and a matching Chrome Theme generator." />
+  <meta property="og:title" content="CineTab — Turn Chrome Into a Cinematic Gallery" />
+  <meta property="og:description" content="Drop in any wallpaper, auto-extract its accent palette, and export a matching Chrome Theme .zip in seconds." />
+  <meta property="og:image" content="assets/wallpapers/crimson-fuji.jpg" />
+  <meta name="theme-color" content="#070709" />
+  <link rel="icon" type="image/png" href="assets/icon48.png" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <!-- Subtle adaptive ambient glow behind the hero -->
+  <div class="ambient-glow" aria-hidden="true"></div>
+
+  <!-- Sticky Glass Header -->
+  <header class="site-header">
+    <div class="container header-inner glass-bar">
+      <a href="#" class="brand">
+        <img src="assets/icon48.png" alt="" width="28" height="28" />
+        <span>CineTab</span>
+      </a>
+      <nav class="nav-links" aria-label="Primary">
+        <a href="#preview">Live Preview</a>
+        <a href="#studio">Theme Studio</a>
+        <a href="#gallery">Scenes</a>
+        <a href="#install">Install</a>
+      </nav>
+      <div class="header-cta">
+        <a href="#install" class="btn primary sm">Get Extension</a>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- Hero Section + Live Interactive Before/After Chrome Mockup -->
+    <section id="preview" class="hero container">
+      <div class="hero-copy">
+        <span class="eyebrow">Manifest V3 · Local-First · Zero Tracking</span>
+        <h1>Turn your Chrome into a <span class="accent-text">cinematic gallery.</span></h1>
+        <p class="hero-sub">
+          Adaptive wallpaper colors, edge-docked glass bookmark cards, opt-in live video scenes, and 10,000+ bookmark support — without slowing down your browser.
+        </p>
+        <div class="hero-actions">
+          <a href="#studio" class="btn primary lg">Open Theme Studio</a>
+          <a href="#install" class="btn lg">Install Free in Chrome</a>
+        </div>
+        <div class="proof-row">
+          <span>Curated Scenes</span>
+          <span class="dot"></span>
+          <span>Auto-Accent Engine</span>
+          <span class="dot"></span>
+          <span>Bulk Import &amp; Search</span>
+          <span class="dot"></span>
+          <span>Theme .ZIP Export</span>
+        </div>
+      </div>
+
+      <!-- Interactive Before/After Toggle -->
+      <div class="mode-switch-wrap">
+        <div class="seg-control" role="tablist" aria-label="Compare Chrome look">
+          <button id="hero-mode-before" class="seg-btn" type="button" role="tab" aria-selected="false">Default Chrome Tab</button>
+          <button id="hero-mode-after" class="seg-btn is-active" type="button" role="tab" aria-selected="true">Chrome + CineTab</button>
+        </div>
+      </div>
+
+      <!-- Realistic Chrome Window Mockup -->
+      <div id="hero-browser" class="chrome-window">
+        <div class="chrome-chrome">
+          <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+          <div class="chrome-tab">
+            <img src="assets/icon16.png" alt="" width="13" height="13" />
+            <span>New Tab</span>
+          </div>
+          <div class="chrome-omnibox">
+            <span class="omni-lock" aria-hidden="true"></span>
+            <span>Search Google or type a URL</span>
+          </div>
+        </div>
+        <div class="chrome-viewport">
+          <!-- Default Chrome New Tab state -->
+          <div class="default-ntp">
+            <div class="default-google">Google</div>
+            <div class="default-search">Search Google or type a URL</div>
+            <div class="default-shortcuts">
+              <span></span><span></span><span></span><span></span><span></span>
+            </div>
+          </div>
+
+          <!-- CineTab state -->
+          <div class="cinetab-preview">
+            <div class="pv-bg" id="hero-pv-bg"></div>
+            <div class="pv-dim"></div>
+            <div class="pv-vignette"></div>
+
+            <div class="pv-topbar">
+              <span>Home</span>
+              <span>Dev &amp; Code</span>
+              <span class="is-active">Daily</span>
+              <span>Learning</span>
+              <span>Work</span>
+              <span>Workspace</span>
+            </div>
+
+            <div class="pv-board">
+              <div class="pv-col">
+                <div class="pv-card">
+                  <h4>Streaming</h4>
+                  <ul>
+                    <li><i style="background:#e50914"></i>Netflix</li>
+                    <li><i style="background:#ff0000"></i>YouTube</li>
+                    <li><i style="background:#0063e5"></i>Disney+</li>
+                    <li><i style="background:#00a8e1"></i>Prime Video</li>
+                    <li><i style="background:#1ce783"></i>Hulu</li>
+                  </ul>
+                </div>
+                <div class="pv-card">
+                  <h4>Tech News</h4>
+                  <ul>
+                    <li><i style="background:#ff6600"></i>Hacker News</li>
+                    <li><i style="background:#f97316"></i>Ars Technica</li>
+                    <li><i style="background:#8b5cf6"></i>The Verge</li>
+                  </ul>
+                </div>
+              </div>
+              <div class="pv-center"></div>
+              <div class="pv-col">
+                <div class="pv-card">
+                  <h4>Gaming</h4>
+                  <ul>
+                    <li><i style="background:#60a5fa"></i>Steam</li>
+                    <li><i style="background:#94a3b8"></i>Epic Games</li>
+                    <li><i style="background:#22c55e"></i>Xbox Pass</li>
+                    <li><i style="background:#38bdf8"></i>PlayStation</li>
+                    <li><i style="background:#ef4444"></i>Nintendo</li>
+                  </ul>
+                </div>
+              </div>
+            </div>
+
+            <button id="hero-zen-btn" class="pv-zen-btn" type="button" title="Toggle pure artwork preview">Zen Mode</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Quick Scene Switcher Strip under Hero -->
+      <div id="hero-scene-pills" class="scene-strip" aria-label="Try cinematic scenes"></div>
+    </section>
+
+    <!-- Browser-Based Theme Studio -->
+    <section id="studio" class="studio-section container">
+      <div class="section-head">
+        <span class="eyebrow">Interactive Builder</span>
+        <h2>Chrome Theme Studio</h2>
+        <p>Drop in any image, auto-extract its cinematic accent palette, preview both your New Tab canvas and top Chrome tab strip, then export a ready-to-load <code>.zip</code> theme or share a link.</p>
+      </div>
+
+      <div class="studio-layout">
+        <!-- Controls Panel -->
+        <div class="studio-controls glass-card">
+          <div class="control-group">
+            <label class="group-label">1. Choose Wallpaper</label>
+            <div id="studio-dropzone" class="dropzone" role="button" tabindex="0">
+              <strong>Drop your own image here</strong>
+              <span>or click to pick PNG, JPG, or WebP</span>
+              <input id="studio-file-input" type="file" accept="image/*" hidden />
+            </div>
+          </div>
+
+          <div class="control-group">
+            <div class="row-between">
+              <label class="group-label" for="studio-accent-input">2. Accent Palette</label>
+              <button id="studio-auto-btn" class="mini-pill" type="button">Auto-match</button>
+            </div>
+            <div class="accent-bar">
+              <input id="studio-accent-input" type="color" value="#d92d38" aria-label="Pick custom accent color" />
+              <code id="studio-accent-hex">#d92d38</code>
+              <div id="studio-swatches" class="swatches"></div>
+            </div>
+          </div>
+
+          <div class="control-group sliders">
+            <label class="group-label">3. Tune Atmosphere</label>
+            <div class="slider-row">
+              <span>Edge vignette</span>
+              <input id="st-vignette" type="range" min="0" max="0.95" step="0.02" value="0.66" />
+              <strong id="st-vignette-val">66%</strong>
+            </div>
+            <div class="slider-row">
+              <span>Background dim</span>
+              <input id="st-dim" type="range" min="0" max="0.72" step="0.02" value="0.22" />
+              <strong id="st-dim-val">22%</strong>
+            </div>
+            <div class="slider-row">
+              <span>Glass blur</span>
+              <input id="st-blur" type="range" min="0" max="30" step="1" value="18" />
+              <strong id="st-blur-val">18px</strong>
+            </div>
+            <div class="slider-row">
+              <span>Card opacity</span>
+              <input id="st-opacity" type="range" min="0.22" max="0.88" step="0.02" value="0.56" />
+              <strong id="st-opacity-val">56%</strong>
+            </div>
+          </div>
+
+          <div class="control-group">
+            <label class="group-label">4. Export &amp; Share</label>
+            <div class="export-stack">
+              <button id="btn-studio-zip" class="btn primary block" type="button">Download Chrome Theme (.zip)</button>
+              <button id="btn-studio-share" class="btn block" type="button">Copy Shareable Preset Link</button>
+            </div>
+            <p class="tiny-note">Generated themes work in Chrome, Brave, Arc, Edge, and Vivaldi.</p>
+          </div>
+        </div>
+
+        <!-- Live Studio Preview -->
+        <div class="studio-preview-col">
+          <div id="studio-browser" class="chrome-window compact-window">
+            <div class="chrome-chrome">
+              <div class="chrome-dots" aria-hidden="true"><span></span><span></span><span></span></div>
+              <div class="chrome-tab">
+                <img src="assets/icon16.png" alt="" width="13" height="13" />
+                <span id="studio-tab-title">Crimson Fuji</span>
+              </div>
+              <div class="chrome-omnibox">
+                <span>Chrome top tab strip previews your theme live</span>
+              </div>
+            </div>
+            <div class="chrome-viewport">
+              <div class="cinetab-preview">
+                <div class="pv-bg" id="studio-pv-bg"></div>
+                <div class="pv-dim"></div>
+                <div class="pv-vignette"></div>
+
+                <div class="pv-topbar">
+                  <span>Home</span>
+                  <span class="is-active">Daily</span>
+                  <span>Dev &amp; Code</span>
+                  <span>Work</span>
+                </div>
+
+                <div class="pv-board">
+                  <div class="pv-col">
+                    <div class="pv-card">
+                      <h4>Streaming</h4>
+                      <ul>
+                        <li><i style="background:#e50914"></i>Netflix</li>
+                        <li><i style="background:#ff0000"></i>YouTube</li>
+                        <li><i style="background:#0063e5"></i>Disney+</li>
+                        <li><i style="background:#00a8e1"></i>Prime Video</li>
+                      </ul>
+                    </div>
+                  </div>
+                  <div class="pv-center"></div>
+                  <div class="pv-col">
+                    <div class="pv-card">
+                      <h4>Gaming</h4>
+                      <ul>
+                        <li><i style="background:#60a5fa"></i>Steam</li>
+                        <li><i style="background:#22c55e"></i>Xbox Pass</li>
+                        <li><i style="background:#38bdf8"></i>PlayStation</li>
+                      </ul>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Mini Scene Palette Metadata Bar -->
+          <div class="palette-bar glass-card">
+            <div>
+              <span class="meta-label">Active Frame Tint</span>
+              <code id="meta-frame-rgb">rgb(38, 17, 21)</code>
+            </div>
+            <div>
+              <span class="meta-label">Active Toolbar Tint</span>
+              <code id="meta-toolbar-rgb">rgb(68, 26, 31)</code>
+            </div>
+            <div>
+              <span class="meta-label">Accent Hex</span>
+              <code id="meta-accent-hex">#d92d38</code>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Curated 8-Scene Gallery -->
+    <section id="gallery" class="gallery-section container">
+      <div class="section-head">
+        <span class="eyebrow">Built-In Collection</span>
+        <h2>22 Curated Cinematic Scenes</h2>
+        <p>Click any scene to preview it live above and auto-tint the entire page to its color mood.</p>
+      </div>
+      <div id="gallery-filters" class="filter-pills"></div>
+      <div id="gallery-grid" class="gallery-grid"></div>
+    </section>
+
+    <!-- Install Guide -->
+    <section id="install" class="install-section container">
+      <div class="section-head">
+        <span class="eyebrow">Ready in 30 Seconds</span>
+        <h2>Install CineTab on Your Browser</h2>
+        <p>Zero accounts. Zero cloud tracking. Runs completely local inside Chrome, Brave, Edge, or Arc.</p>
+      </div>
+      <div class="steps-grid">
+        <article class="step-card glass-card">
+          <span class="step-num">01</span>
+          <h3>Get the Extension</h3>
+          <p>Download <code>cinetab-extension-v1.0.0.zip</code> (or install from the Chrome Web Store once published) and unzip it into a permanent folder.</p>
+        </article>
+        <article class="step-card glass-card">
+          <span class="step-num">02</span>
+          <h3>Load in Chrome</h3>
+          <p>Open <code>chrome://extensions</code>, switch on <strong>Developer mode</strong>, click <strong>Load unpacked</strong>, and select the unzipped folder.</p>
+        </article>
+        <article class="step-card glass-card">
+          <span class="step-num">03</span>
+          <h3>Optional Tab Strip Match</h3>
+          <p>Use the <strong>Theme Studio</strong> above to download a matching Chrome Theme <code>.zip</code> and load it the exact same way to tint the top tab bar too.</p>
+        </article>
+      </div>
+      <div class="install-cta-box glass-card">
+        <div>
+          <h3>Ready to transform your workspace?</h3>
+          <p>Import your existing Chrome bookmarks in one click or paste thousands of links straight in.</p>
+        </div>
+        <a href="#studio" class="btn primary lg">Customize Your Look</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer container">
+    <div class="footer-inner">
+      <div class="brand">
+        <img src="assets/icon48.png" alt="" width="22" height="22" />
+        <span>CineTab</span>
+      </div>
+      <div class="footer-links">
+        <a href="privacy.html">Privacy Policy</a>
+        <a href="#studio">Theme Studio</a>
+        <a href="#install">Install Guide</a>
+      </div>
+    </div>
+  </footer>
+
+  <div id="site-toast" class="site-toast" aria-live="polite"></div>
+
+  <script type="module" src="app.js"></script>
+</body>
+</html>

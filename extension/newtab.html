@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="referrer" content="no-referrer" />
+  <title>New Tab</title>
+  <style>
+    /* Critical inline styles prevent white flash on new tab open */
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #070709;
+      color: #f3f4f6;
+      overflow: clip;
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+  </style>
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body class="mode-dark layout-split">
+  <!-- Full-bleed Wallpaper Stage -->
+  <div id="wallpaper-stage" aria-hidden="true">
+    <div id="wallpaper-backdrop" class="wallpaper-backdrop"></div>
+    <div id="wallpaper-layer-a" class="wallpaper-layer is-visible"></div>
+    <div id="wallpaper-layer-b" class="wallpaper-layer"></div>
+    <video id="wallpaper-video" class="wallpaper-video" muted loop playsinline autoplay></video>
+    <div id="ambient-aura" class="ambient-aura"></div>
+    <canvas id="live-fx-canvas" class="live-fx-canvas"></canvas>
+    <div id="wallpaper-dim"></div>
+    <div id="wallpaper-vignette"></div>
+  </div>
+
+  <!-- Optional subtle clock (hidden by default) -->
+  <div id="ambient-clock" class="ambient-clock" hidden>
+    <div id="clock-time" class="clock-time"></div>
+    <div id="clock-date" class="clock-date"></div>
+  </div>
+
+  <!-- Main Workspace UI (fades smoothly in Zen mode) -->
+  <div id="app-shell" class="app-shell">
+    <!-- Top-Right Google Corner: Gmail, Images, Apps Grid & Multi-Account Switcher -->
+    <div id="google-corner" class="google-corner glass-pill" aria-label="Google shortcuts">
+      <a class="gc-link" href="https://mail.google.com" rel="noopener noreferrer">Gmail</a>
+      <a class="gc-link" href="https://images.google.com" rel="noopener noreferrer">Images</a>
+      <button id="gc-apps-btn" class="gc-icon-btn" type="button" title="Google apps" aria-label="Google apps" aria-expanded="false"></button>
+      <button id="gc-avatar-btn" class="gc-avatar-btn" type="button" title="Google accounts &amp; Gmail switcher" aria-label="Switch Google account" aria-expanded="false">
+        <span id="gc-avatar-letter" class="gc-avatar-inner"></span>
+      </button>
+    </div>
+    <div id="gc-apps-popover" class="gc-popover gc-apps-popover glass-panel" role="dialog" aria-label="Google apps" hidden></div>
+    <div id="gc-accounts-popover" class="gc-popover gc-accounts-popover glass-panel" role="dialog" aria-label="Google accounts" hidden></div>
+
+    <!-- Top Horizontal Category Pill Bar -->
+    <header class="top-bar-wrap">
+      <nav class="top-bar glass-pill" aria-label="Workspace categories">
+        <button id="tab-scroll-left" class="icon-btn nav-arrow" type="button" title="Scroll left" aria-label="Scroll categories left"></button>
+        <div id="category-strip" class="category-strip" role="tablist"></div>
+        <button id="tab-scroll-right" class="icon-btn nav-arrow" type="button" title="Scroll right" aria-label="Scroll categories right"></button>
+        <span class="bar-divider" aria-hidden="true"></span>
+        <button id="add-category-btn" class="icon-btn add-tab-btn" type="button" title="Add category" aria-label="Add category"></button>
+      </nav>
+    </header>
+
+    <!-- Slim Frosted Google Search Bar (expands into unified Recent + AI Mode card) -->
+    <div id="google-search-wrap" class="google-search-wrap">
+      <div id="google-search-box" class="google-search-box">
+        <form id="google-search-form" class="google-search-bar glass-pill" role="search" autocomplete="off">
+          <span id="google-brand-icon" class="google-brand-icon" aria-hidden="true"></span>
+          <input id="google-search-input" class="google-search-input" type="text" placeholder="Ask Google or search bookmarks..." aria-label="Ask Google or search saved bookmarks" autocomplete="off" spellcheck="false" />
+          <button id="google-search-clear" class="google-clear-btn" type="button" aria-label="Clear search" hidden></button>
+          <button id="google-mic-btn" class="google-tool-btn" type="button" title="Search by voice" aria-label="Search by voice"></button>
+          <a id="google-lens-btn" class="google-tool-btn" href="https://lens.google.com/" rel="noopener noreferrer" title="Search with Google Lens" aria-label="Search with Google Lens"></a>
+          <button id="google-ai-mode-btn" class="ai-mode-pill" type="button" title="Open Google AI Mode" aria-label="Open Google AI Mode">
+            <span id="google-ai-icon" class="ai-mode-icon" aria-hidden="true"></span>
+            <span>AI Mode</span>
+          </button>
+        </form>
+        <div id="google-search-dropdown" class="google-search-dropdown glass-panel" role="listbox" hidden></div>
+      </div>
+    </div>
+
+    <!-- Edge-Docked Bookmark Columns (center stays open for hero artwork) -->
+    <main id="workspace-board" class="workspace-board" aria-label="Bookmark groups">
+      <section id="col-left" class="bookmark-column col-left" data-column="left" aria-label="Left bookmark column"></section>
+      <div class="center-breathing-space" aria-hidden="true"></div>
+      <section id="col-right" class="bookmark-column col-right" data-column="right" aria-label="Right bookmark column"></section>
+    </main>
+
+    <!-- Bottom-Left Micro Toolbar (matches reference minimal 3-icon silhouette) -->
+    <aside class="rail rail-left glass-rail" aria-label="View controls">
+      <button id="btn-theme-cycle" class="rail-btn" type="button" title="Glass: Balanced — click to choose" aria-label="Glass style: Balanced" aria-haspopup="menu" aria-expanded="false"></button>
+      <button id="btn-layout-cycle" class="rail-btn" type="button" title="Switch layout (Split / Left Dock / Compact)" aria-label="Switch layout"></button>
+      <button id="btn-import" class="rail-btn" type="button" title="Bulk import / export links" aria-label="Bulk import links"></button>
+    </aside>
+    <div id="contrast-popover" class="contrast-popover glass-panel" role="menu" aria-label="Glass style" hidden></div>
+
+    <!-- Right-Edge Vertical Action Rail -->
+    <aside class="rail rail-right" aria-label="Quick actions">
+      <div class="glass-rail rail-stack">
+        <button id="btn-search" class="rail-btn" type="button" title="Search bookmarks (/ or ⌘K)" aria-label="Search bookmarks"></button>
+        <button id="btn-download" class="rail-btn" type="button" title="Download current wallpaper" aria-label="Download wallpaper"></button>
+        <button id="btn-incognito" class="rail-btn" type="button" title="Open Incognito window (⌘⇧N)" aria-label="Open Incognito window"></button>
+        <button id="btn-wallpapers" class="rail-btn" type="button" title="Wallpaper gallery & upload" aria-label="Wallpaper gallery"></button>
+        <button id="btn-manage" class="rail-btn" type="button" title="Manage / Edit groups & links (E)" aria-label="Manage bookmarks"></button>
+        <button id="btn-zen" class="rail-btn" type="button" title="Zen mode — hide UI (Z)" aria-label="Toggle zen mode"></button>
+      </div>
+      <button id="btn-settings" class="settings-fab" type="button" title="Settings & appearance" aria-label="Open settings"></button>
+    </aside>
+
+    <!-- Edit Mode Banner -->
+    <div id="edit-banner" class="edit-banner glass-pill" hidden>
+      <span class="edit-dot"></span>
+      <span>Edit mode — drag links or groups, click + to add</span>
+      <button id="edit-add-group-btn" class="chip-btn" type="button">+ New group</button>
+      <button id="edit-done-btn" class="chip-btn accent" type="button">Done</button>
+    </div>
+  </div>
+
+  <!-- Subtle Floating Button visible only in Zen mode -->
+  <button id="zen-exit-btn" class="zen-exit-btn" type="button" title="Show interface (Z or Esc)" aria-label="Exit zen mode"></button>
+
+  <!-- Slide-Over Settings Drawer -->
+  <div id="settings-backdrop" class="backdrop" hidden></div>
+  <aside id="settings-drawer" class="drawer glass-panel" role="dialog" aria-modal="true" aria-labelledby="settings-title" hidden>
+    <div class="drawer-header">
+      <div>
+        <h2 id="settings-title">Appearance &amp; Studio</h2>
+        <p class="drawer-subtitle" id="settings-brand-sub">CineTab</p>
+      </div>
+      <button id="settings-close" class="icon-btn" type="button" aria-label="Close settings"></button>
+    </div>
+    <div id="settings-body" class="drawer-body"></div>
+  </aside>
+
+  <!-- Universal Modal Host -->
+  <div id="modal-backdrop" class="backdrop" hidden></div>
+  <div id="modal-host" class="modal-host" role="dialog" aria-modal="true" hidden></div>
+
+  <!-- Toast Notification (supports optional Undo action) -->
+  <div id="toast-region" class="toast-region" aria-live="polite" aria-atomic="true"></div>
+
+  <!-- Hidden file inputs -->
+  <input id="wallpaper-file-input" type="file" accept="image/*,video/mp4,video/webm" hidden />
+  <input id="html-import-input" type="file" accept=".html,.htm" hidden />
+  <input id="json-import-input" type="file" accept=".json" hidden />
+
+  <script type="module" src="js/app.js"></script>
+</body>
+</html>
