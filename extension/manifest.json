@@ -2,7 +2,7 @@
   "manifest_version": 3,
   "name": "CineTab",
   "short_name": "CineTab",
-  "version": "1.7.9",
+  "version": "1.8.0",
   "description": "Transform your Chrome New Tab into a serene cinematic gallery with adaptive wallpaper accents, glassmorphic bookmark cards, 10,000+ bookmark support, bulk import, and ultra-low RAM usage.",
   "chrome_url_overrides": {
     "newtab": "newtab.html"

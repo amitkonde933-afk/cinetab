@@ -3189,7 +3189,7 @@ async function detectChromeProfileEmail({ interactive = false } = {}) {
   return email;
 }
 
-function attachAccountReturnLink(anchorEl, url, onBeforeNavigate = null) {
+function attachAccountReturnLink(anchorEl, url, onBeforeNavigate = null, reason = 'switch') {
   anchorEl.href = url;
   anchorEl.rel = 'noopener noreferrer';
   anchorEl.addEventListener('click', (e) => {
@@ -3204,7 +3204,7 @@ function attachAccountReturnLink(anchorEl, url, onBeforeNavigate = null) {
     };
     const timer = setTimeout(go, 120);
     try {
-      chrome.runtime.sendMessage({ type: 'watchAccountSwitchReturn' }, () => {
+      chrome.runtime.sendMessage({ type: 'watchAccountSwitchReturn', reason }, () => {
         clearTimeout(timer);
         go();
       });
@@ -3301,7 +3301,7 @@ function wireGoogleCorner() {
     appsPop.appendChild(moreWrap);
   };
 
-  const renderAccounts = (switcherOpen = false, editorOpen = false) => {
+  const renderAccounts = (switcherOpen = false, editorOpen = false, justSignedIn = false) => {
     const accounts = getSavedGoogleAccounts();
     const primary = getPrimaryCustomGoogleAccount();
     const primaryInitial = getGoogleAccountInitial(primary);
@@ -3466,10 +3466,15 @@ function wireGoogleCorner() {
       switcherBody.appendChild(row);
     });
 
-    // "+ Add another account" — redirects directly to Google's Sign in page (returns to CineTab after sign-in)
+    // "+ Add another account" — redirects directly to Google's Sign in page, then returns & prompts to show it here
     const addSessionRow = document.createElement('a');
     addSessionRow.className = 'gc-gacc-row';
-    attachAccountReturnLink(addSessionRow, 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F');
+    attachAccountReturnLink(
+      addSessionRow,
+      'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F',
+      null,
+      'add'
+    );
     addSessionRow.innerHTML = `<span class="gc-gacc-icon is-add">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
     switcherBody.appendChild(addSessionRow);
 
@@ -3486,10 +3491,17 @@ function wireGoogleCorner() {
     });
     switcherBody.appendChild(signOutRow);
 
-    // Inline editor panel (opened cleanly via the floating pencil badge on the hero avatar)
+    // Inline editor panel (opened via hero pencil badge OR automatically when returning from Google Sign-in)
     const editorPanel = document.createElement('div');
     editorPanel.className = 'gc-switcher-editor';
     editorPanel.hidden = !editorOpen;
+
+    if (justSignedIn) {
+      const promptBanner = document.createElement('div');
+      promptBanner.className = 'gc-return-banner';
+      promptBanner.textContent = 'Signed in on Google? Save that account below so it shows in your profile:';
+      editorPanel.appendChild(promptBanner);
+    }
 
     const canDetect = typeof chrome !== 'undefined' && Boolean(chrome.permissions?.request);
     if (canDetect) {
@@ -3694,6 +3706,26 @@ function wireGoogleCorner() {
   detectChromeProfileEmail({ interactive: false }).then((found) => {
     if (found) updateAvatarLetter();
   }).catch(() => {});
+
+  // If the user just returned from Google's Add-Account Sign-in page, open the profile
+  // switcher straight to the Save-Account form so they can pin it into Show more accounts.
+  if (typeof chrome !== 'undefined' && chrome.runtime?.sendMessage) {
+    try {
+      chrome.runtime.sendMessage({ type: 'consumePromptAddAccount' }, (res) => {
+        if (res?.shouldPrompt) {
+          renderAccounts(true, true, true);
+          accPop.hidden = false;
+          avatarBtn.setAttribute('aria-expanded', 'true');
+          setTimeout(() => {
+            const firstNameInput = accPop.querySelector('.gc-acc-add-stack input[type="text"]');
+            if (firstNameInput) firstNameInput.focus();
+          }, 80);
+        }
+      });
+    } catch {
+      // ignore reload errors
+    }
+  }
 }
 
 /* =========================================================

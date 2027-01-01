@@ -8,8 +8,10 @@ const NEWTAB_TARGET = 'chrome://newtab/';
 const REDIRECT_COOLDOWN_MS = 3000;
 const RETURN_WATCH_TTL_MS = 180000; // 3 minutes max window for login/2FA/switch
 const RETURN_WATCH_KEY = 'pending_account_returns';
+const PROMPT_ADD_KEY = 'prompt_add_account';
 const recentRedirects = new Map();
 const memReturnTabs = new Map();
+let memPromptAdd = false;
 
 function isFallbackNewTab(url) {
   if (!url) return false;
@@ -68,15 +70,42 @@ async function writeReturnWatchMap(mapObj) {
   for (const [k, v] of Object.entries(mapObj)) memReturnTabs.set(k, v);
 }
 
-async function markTabForAccountReturn(tabId) {
+async function markTabForAccountReturn(tabId, reason = 'switch') {
   if (!tabId) return;
   const now = Date.now();
   const mapObj = await readReturnWatchMap();
-  for (const [k, exp] of Object.entries(mapObj)) {
-    if (Number(exp) < now) delete mapObj[k];
+  for (const [k, entry] of Object.entries(mapObj)) {
+    const exp = typeof entry === 'object' ? Number(entry.exp) : Number(entry);
+    if (exp < now) delete mapObj[k];
   }
-  mapObj[String(tabId)] = now + RETURN_WATCH_TTL_MS;
+  mapObj[String(tabId)] = { exp: now + RETURN_WATCH_TTL_MS, reason: reason === 'add' ? 'add' : 'switch' };
   await writeReturnWatchMap(mapObj);
+}
+
+async function setPromptAddFlag(val) {
+  memPromptAdd = Boolean(val);
+  if (chrome.storage?.session) {
+    try {
+      await chrome.storage.session.set({ [PROMPT_ADD_KEY]: Boolean(val) });
+    } catch {
+      // keep memory flag
+    }
+  }
+}
+
+async function consumePromptAddFlag() {
+  let flag = memPromptAdd;
+  memPromptAdd = false;
+  if (chrome.storage?.session) {
+    try {
+      const obj = await chrome.storage.session.get(PROMPT_ADD_KEY);
+      if (obj?.[PROMPT_ADD_KEY]) flag = true;
+      await chrome.storage.session.remove(PROMPT_ADD_KEY);
+    } catch {
+      // fallback to memory flag
+    }
+  }
+  return flag;
 }
 
 async function consumeTabReturnIfPending(tabId, url) {
@@ -84,7 +113,9 @@ async function consumeTabReturnIfPending(tabId, url) {
   const now = Date.now();
   const mapObj = await readReturnWatchMap();
   const key = String(tabId);
-  const exp = Number(mapObj[key] || 0);
+  const entry = mapObj[key];
+  const exp = typeof entry === 'object' ? Number(entry?.exp || 0) : Number(entry || 0);
+  const reason = typeof entry === 'object' ? entry?.reason : 'switch';
   if (!exp || exp < now) {
     if (key in mapObj) {
       delete mapObj[key];
@@ -94,6 +125,9 @@ async function consumeTabReturnIfPending(tabId, url) {
   }
   delete mapObj[key];
   await writeReturnWatchMap(mapObj);
+  if (reason === 'add') {
+    await setPromptAddFlag(true);
+  }
   redirectTabToCineTab(tabId);
   return true;
 }
@@ -135,9 +169,15 @@ async function restoreOpenNewTabs(includeNewTab) {
 
 chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   if (msg?.type === 'watchAccountSwitchReturn' && sender.tab?.id) {
-    markTabForAccountReturn(sender.tab.id)
+    markTabForAccountReturn(sender.tab.id, msg.reason)
       .then(() => sendResponse({ ok: true }))
       .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  if (msg?.type === 'consumePromptAddAccount') {
+    consumePromptAddFlag()
+      .then((shouldPrompt) => sendResponse({ shouldPrompt }))
+      .catch(() => sendResponse({ shouldPrompt: false }));
     return true;
   }
   return false;
