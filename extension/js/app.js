@@ -3110,8 +3110,35 @@ function getSavedGoogleAccounts() {
   return saved.filter((acc) => !isPlaceholderGoogleAccount(acc));
 }
 
+const ACTIVE_GOOGLE_ACCOUNT_KEY = 'cinetab_active_google_account_v1';
+
+function getActiveGoogleEmail() {
+  try {
+    return String(localStorage.getItem(ACTIVE_GOOGLE_ACCOUNT_KEY) || '').trim().toLowerCase();
+  } catch {
+    return '';
+  }
+}
+
+function setActiveGoogleEmail(email) {
+  try {
+    const clean = String(email || '').trim().toLowerCase();
+    if (clean) localStorage.setItem(ACTIVE_GOOGLE_ACCOUNT_KEY, clean);
+    else localStorage.removeItem(ACTIVE_GOOGLE_ACCOUNT_KEY);
+  } catch {
+    // ignore storage errors
+  }
+}
+
 function getPrimaryCustomGoogleAccount() {
-  return getSavedGoogleAccounts()[0] || null;
+  const accounts = getSavedGoogleAccounts();
+  if (!accounts.length) return null;
+  const activeEmail = getActiveGoogleEmail();
+  if (activeEmail) {
+    const match = accounts.find((acc) => String(acc.email || '').trim().toLowerCase() === activeEmail);
+    if (match) return match;
+  }
+  return accounts[0];
 }
 
 function formatNameFromEmail(email) {
@@ -3157,13 +3184,16 @@ async function detectChromeProfileEmail({ interactive = false } = {}) {
   const filtered = cur.filter((a) => String(a.email || '').toLowerCase() !== email.toLowerCase());
   const next = [{ index: 0, label, email, fromChrome: true }, ...filtered.map((a, idx) => ({ ...a, index: a.index === 0 ? idx + 1 : a.index }))];
   writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
+  // Only set as active automatically if no active account was already chosen
+  if (!getActiveGoogleEmail()) setActiveGoogleEmail(email);
   return email;
 }
 
-function attachAccountReturnLink(anchorEl, url) {
+function attachAccountReturnLink(anchorEl, url, onBeforeNavigate = null) {
   anchorEl.href = url;
   anchorEl.rel = 'noopener noreferrer';
   anchorEl.addEventListener('click', (e) => {
+    if (typeof onBeforeNavigate === 'function') onBeforeNavigate();
     if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
     e.preventDefault();
     let navigated = false;
@@ -3319,7 +3349,7 @@ function wireGoogleCorner() {
     heroAv.className = 'gc-hero-avatar';
     if (primaryInitial) {
       heroAv.textContent = primaryInitial;
-      heroAv.style.background = '#5b3f36';
+      heroAv.style.background = monogramColor(primary.label || primary.email || '');
       heroAv.style.color = '#fff';
     } else {
       heroAv.innerHTML = ICONS.userProfile;
@@ -3391,7 +3421,12 @@ function wireGoogleCorner() {
       const switchUrl = acc.email
         ? `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(acc.email)}&continue=${encodeURIComponent('https://www.google.com/')}`
         : `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent('https://www.google.com/')}`;
-      attachAccountReturnLink(row, switchUrl);
+      attachAccountReturnLink(row, switchUrl, () => {
+        if (acc.email) {
+          setActiveGoogleEmail(acc.email);
+          updateAvatarLetter();
+        }
+      });
 
       const dot = document.createElement('span');
       dot.className = 'gc-acc-dot';
@@ -3418,8 +3453,12 @@ function wireGoogleCorner() {
       del.addEventListener('click', (e) => {
         e.preventDefault();
         e.stopPropagation();
+        const removedEmail = String(acc.email || '').trim().toLowerCase();
         const next = getSavedGoogleAccounts().filter((_, idx) => idx !== i);
         writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
+        if (removedEmail && removedEmail === getActiveGoogleEmail()) {
+          setActiveGoogleEmail(next[0]?.email || '');
+        }
         updateAvatarLetter();
         renderAccounts(true, editorOpen);
       });
@@ -3505,7 +3544,12 @@ function wireGoogleCorner() {
         if (!newName) return;
         const cur = getSavedGoogleAccounts();
         if (!cur.length) return;
-        cur[0] = { ...cur[0], label: newName };
+        const targetEmail = String(primary?.email || '').trim().toLowerCase();
+        const idx = targetEmail
+          ? cur.findIndex((a) => String(a.email || '').trim().toLowerCase() === targetEmail)
+          : 0;
+        const safeIdx = idx >= 0 ? idx : 0;
+        cur[safeIdx] = { ...cur[safeIdx], label: newName };
         writeCachedJson(GOOGLE_ACCOUNTS_KEY, cur);
         updateAvatarLetter();
         renderAccounts(true, true);
