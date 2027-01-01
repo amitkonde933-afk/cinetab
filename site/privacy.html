@@ -46,7 +46,7 @@
     <ul>
       <li><code>storage</code> &amp; <code>unlimitedStorage</code>: saves your settings, 10,000+ bookmarks, and custom local wallpapers offline.</li>
       <li><code>favicon</code>: reads cached website icons directly from Chrome's local <code>_favicon</code> API with zero external requests (all starter sites also include locally bundled icons).</li>
-      <li><code>tabs</code>: used locally only to detect Chrome's fallback New Tab page (<code>chrome://new-tab-page</code>) after an extension reload or refresh and switch it back to <code>chrome://newtab/</code>. No URLs or browsing data are stored, logged, or transmitted.</li>
+      <li><code>tabs</code>: used locally only to detect Chrome's fallback New Tab page (<code>chrome://new-tab-page</code>) after an extension reload/refresh and return you straight to <code>chrome://newtab/</code> after switching or adding a Google account from CineTab's menu. No URLs or browsing data are stored, logged, or transmitted.</li>
       <li><code>bookmarks</code> (optional): requested <strong>only</strong> if you explicitly click <em>Import Chrome Bookmarks</em>. Used once to copy your bookmarks into CineTab locally.</li>
       <li><code>history</code> (optional): requested <strong>only</strong> if you explicitly click <em>Sync Chrome history</em> inside the search bar dropdown to show your recent Google searches.</li>
       <li><code>identity</code> &amp; <code>identity.email</code> (optional): requested <strong>only</strong> if you explicitly click <em>Detect my Chrome email</em> inside the profile menu to display your Chrome profile's email address and initial locally. Never transmitted or stored outside your browser.</li>

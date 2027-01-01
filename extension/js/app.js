@@ -3160,6 +3160,31 @@ async function detectChromeProfileEmail({ interactive = false } = {}) {
   return email;
 }
 
+function attachAccountReturnLink(anchorEl, url) {
+  anchorEl.href = url;
+  anchorEl.rel = 'noopener noreferrer';
+  anchorEl.addEventListener('click', (e) => {
+    if (typeof chrome === 'undefined' || !chrome.runtime?.sendMessage) return;
+    e.preventDefault();
+    let navigated = false;
+    const go = () => {
+      if (navigated) return;
+      navigated = true;
+      window.location.href = url;
+    };
+    const timer = setTimeout(go, 120);
+    try {
+      chrome.runtime.sendMessage({ type: 'watchAccountSwitchReturn' }, () => {
+        clearTimeout(timer);
+        go();
+      });
+    } catch {
+      clearTimeout(timer);
+      go();
+    }
+  });
+}
+
 function wireGoogleCorner() {
   const appsBtn = $('gc-apps-btn');
   const avatarBtn = $('gc-avatar-btn');
@@ -3359,18 +3384,14 @@ function wireGoogleCorner() {
       switcherToggle.setAttribute('aria-expanded', String(isOpen));
     });
 
-    // Return marker lets CineTab's local service worker bring the user straight back
-    // to chrome://newtab/ after Google finishes adding or switching an account.
-    const cinetabReturnUrl = 'https://www.google.com/?cinetab_return=1';
-
-    // Saved Google Accounts — clicking switches Google account and returns to CineTab
+    // Saved Google Accounts — clicking switches Google account and returns straight to CineTab
     accounts.forEach((acc, i) => {
       const row = document.createElement('a');
       row.className = 'gc-gacc-row';
-      row.href = acc.email
-        ? `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(acc.email)}&continue=${encodeURIComponent(cinetabReturnUrl)}`
-        : `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent(cinetabReturnUrl)}`;
-      row.rel = 'noopener noreferrer';
+      const switchUrl = acc.email
+        ? `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(acc.email)}&continue=${encodeURIComponent('https://www.google.com/')}`
+        : `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent('https://www.google.com/')}`;
+      attachAccountReturnLink(row, switchUrl);
 
       const dot = document.createElement('span');
       dot.className = 'gc-acc-dot';
@@ -3409,16 +3430,14 @@ function wireGoogleCorner() {
     // Add live Google AccountChooser link so users can view ALL signed-in Google accounts (personal, work, school)
     const chooserRow = document.createElement('a');
     chooserRow.className = 'gc-gacc-row';
-    chooserRow.href = `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent(cinetabReturnUrl)}`;
-    chooserRow.rel = 'noopener noreferrer';
-    chooserRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.googleG}</span><div class="gc-acc-meta"><div class="gc-gacc-label">All signed-in Google accounts</div><div class="gc-acc-sub">Opens Google's account picker</div></div>`;
+    attachAccountReturnLink(chooserRow, 'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fwww.google.com%2F');
+    chooserRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.googleG}</span><div class="gc-acc-meta"><div class="gc-gacc-label">All signed-in Google accounts</div><div class="gc-acc-sub">Switch &amp; return to CineTab</div></div>`;
     switcherBody.appendChild(chooserRow);
 
-    // "+ Add another account" (official Google AddSession)
+    // "+ Add another account" (official Google AddSession → returns straight to CineTab)
     const addSessionRow = document.createElement('a');
     addSessionRow.className = 'gc-gacc-row';
-    addSessionRow.href = `https://accounts.google.com/AddSession?continue=${encodeURIComponent(cinetabReturnUrl)}`;
-    addSessionRow.rel = 'noopener noreferrer';
+    attachAccountReturnLink(addSessionRow, 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F');
     addSessionRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
     switcherBody.appendChild(addSessionRow);
 

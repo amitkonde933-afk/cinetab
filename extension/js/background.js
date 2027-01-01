@@ -6,7 +6,10 @@
 
 const NEWTAB_TARGET = 'chrome://newtab/';
 const REDIRECT_COOLDOWN_MS = 3000;
+const RETURN_WATCH_TTL_MS = 180000; // 3 minutes max window for login/2FA/switch
+const RETURN_WATCH_KEY = 'pending_account_returns';
 const recentRedirects = new Map();
+const memReturnTabs = new Map();
 
 function isFallbackNewTab(url) {
   if (!url) return false;
@@ -16,20 +19,6 @@ function isFallbackNewTab(url) {
   );
 }
 
-function isCineTabReturnUrl(url) {
-  if (!url || !url.startsWith('https://')) return false;
-  try {
-    const u = new URL(url);
-    return (
-      /^www\.google\.[a-z.]{2,6}$/i.test(u.hostname) &&
-      u.pathname === '/' &&
-      u.searchParams.get('cinetab_return') === '1'
-    );
-  } catch {
-    return false;
-  }
-}
-
 function isAnyNewTab(url) {
   if (!url) return false;
   return (
@@ -37,6 +26,76 @@ function isAnyNewTab(url) {
     url === 'chrome://newtab' ||
     url === 'chrome://newtab/'
   );
+}
+
+function isGoogleAccountReturnUrl(rawUrl) {
+  if (!rawUrl) return false;
+  try {
+    const u = new URL(rawUrl);
+    if (u.protocol !== 'https:') return false;
+    const isGoogleHome = (u.hostname === 'www.google.com' || /^www\.google\.[a-z.]+$/.test(u.hostname))
+      && (u.pathname === '/' || u.pathname === '');
+    if (!isGoogleHome) return false;
+    if (u.searchParams.has('q')) return false;
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+async function readReturnWatchMap() {
+  if (chrome.storage?.session) {
+    try {
+      const obj = await chrome.storage.session.get(RETURN_WATCH_KEY);
+      return obj?.[RETURN_WATCH_KEY] || {};
+    } catch {
+      // fall through to memory map
+    }
+  }
+  return Object.fromEntries(memReturnTabs);
+}
+
+async function writeReturnWatchMap(mapObj) {
+  if (chrome.storage?.session) {
+    try {
+      await chrome.storage.session.set({ [RETURN_WATCH_KEY]: mapObj });
+      return;
+    } catch {
+      // fall through to memory map
+    }
+  }
+  memReturnTabs.clear();
+  for (const [k, v] of Object.entries(mapObj)) memReturnTabs.set(k, v);
+}
+
+async function markTabForAccountReturn(tabId) {
+  if (!tabId) return;
+  const now = Date.now();
+  const mapObj = await readReturnWatchMap();
+  for (const [k, exp] of Object.entries(mapObj)) {
+    if (Number(exp) < now) delete mapObj[k];
+  }
+  mapObj[String(tabId)] = now + RETURN_WATCH_TTL_MS;
+  await writeReturnWatchMap(mapObj);
+}
+
+async function consumeTabReturnIfPending(tabId, url) {
+  if (!tabId || !isGoogleAccountReturnUrl(url)) return false;
+  const now = Date.now();
+  const mapObj = await readReturnWatchMap();
+  const key = String(tabId);
+  const exp = Number(mapObj[key] || 0);
+  if (!exp || exp < now) {
+    if (key in mapObj) {
+      delete mapObj[key];
+      await writeReturnWatchMap(mapObj);
+    }
+    return false;
+  }
+  delete mapObj[key];
+  await writeReturnWatchMap(mapObj);
+  redirectTabToCineTab(tabId);
+  return true;
 }
 
 function redirectTabToCineTab(tabId) {
@@ -74,6 +133,16 @@ async function restoreOpenNewTabs(includeNewTab) {
   }
 }
 
+chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
+  if (msg?.type === 'watchAccountSwitchReturn' && sender.tab?.id) {
+    markTabForAccountReturn(sender.tab.id)
+      .then(() => sendResponse({ ok: true }))
+      .catch(() => sendResponse({ ok: false }));
+    return true;
+  }
+  return false;
+});
+
 chrome.runtime.onInstalled.addListener(() => {
   restoreOpenNewTabs(true);
 });
@@ -90,14 +159,22 @@ chrome.tabs.onCreated.addListener((tab) => {
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   const targetUrl = changeInfo.url || tab?.url;
-  if (
-    (changeInfo.status === 'loading' || changeInfo.url) &&
-    (isFallbackNewTab(targetUrl) || isCineTabReturnUrl(targetUrl))
-  ) {
+  if ((changeInfo.status === 'loading' || changeInfo.url) && isFallbackNewTab(targetUrl)) {
     redirectTabToCineTab(tabId);
+    return;
+  }
+  if ((changeInfo.url || changeInfo.status === 'loading') && isGoogleAccountReturnUrl(targetUrl)) {
+    consumeTabReturnIfPending(tabId, targetUrl);
   }
 });
 
 chrome.tabs.onRemoved.addListener((tabId) => {
   recentRedirects.delete(tabId);
+  readReturnWatchMap().then((mapObj) => {
+    const key = String(tabId);
+    if (key in mapObj) {
+      delete mapObj[key];
+      writeReturnWatchMap(mapObj);
+    }
+  }).catch(() => {});
 });
