@@ -3362,7 +3362,7 @@ function wireGoogleCorner() {
     editBadge.innerHTML = ICONS.edit;
     editBadge.addEventListener('click', (e) => {
       e.stopPropagation();
-      renderAccounts(true, true);
+      renderAccounts(true, !editorOpen);
     });
     heroAvWrap.append(heroAv, editBadge);
 
@@ -3466,44 +3466,30 @@ function wireGoogleCorner() {
       switcherBody.appendChild(row);
     });
 
-    // Add live Google AccountChooser link so users can view ALL signed-in Google accounts (personal, work, school)
-    const chooserRow = document.createElement('a');
-    chooserRow.className = 'gc-gacc-row';
-    attachAccountReturnLink(chooserRow, 'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fwww.google.com%2F');
-    chooserRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.googleG}</span><div class="gc-acc-meta"><div class="gc-gacc-label">All signed-in Google accounts</div><div class="gc-acc-sub">Switch &amp; return to CineTab</div></div>`;
-    switcherBody.appendChild(chooserRow);
-
     // "+ Add another account" (official Google AddSession → returns straight to CineTab)
     const addSessionRow = document.createElement('a');
     addSessionRow.className = 'gc-gacc-row';
     attachAccountReturnLink(addSessionRow, 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F');
-    addSessionRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
+    addSessionRow.innerHTML = `<span class="gc-gacc-icon is-add">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
     switcherBody.appendChild(addSessionRow);
 
-    // "Sign out of all accounts" (official Google Logout)
+    // "Sign out of all accounts" (clears CineTab saved accounts + signs out via official Google Logout)
     const signOutRow = document.createElement('a');
     signOutRow.className = 'gc-gacc-row';
     signOutRow.href = 'https://accounts.google.com/Logout';
     signOutRow.rel = 'noopener noreferrer';
     signOutRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.signOut}</span><span class="gc-gacc-label">Sign out of all accounts</span>`;
+    signOutRow.addEventListener('click', () => {
+      try { localStorage.removeItem(GOOGLE_ACCOUNTS_KEY); } catch { /* ignore */ }
+      setActiveGoogleEmail('');
+      updateAvatarLetter();
+    });
     switcherBody.appendChild(signOutRow);
 
-    // Subtle toggle to save/edit accounts shown in this switcher
-    const manageSavedBtn = document.createElement('button');
-    manageSavedBtn.type = 'button';
-    manageSavedBtn.className = 'gc-switcher-manage-btn';
-    manageSavedBtn.innerHTML = `${ICONS.edit}<span>${editorOpen ? 'Hide account editor' : 'Save or detect your Google accounts'}</span>`;
-
+    // Inline editor panel (opened cleanly via the floating pencil badge on the hero avatar)
     const editorPanel = document.createElement('div');
     editorPanel.className = 'gc-switcher-editor';
     editorPanel.hidden = !editorOpen;
-
-    manageSavedBtn.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const isOpen = editorPanel.hidden;
-      editorPanel.hidden = !isOpen;
-      manageSavedBtn.querySelector('span').textContent = isOpen ? 'Hide account editor' : 'Save or detect your Google accounts';
-    });
 
     const canDetect = typeof chrome !== 'undefined' && Boolean(chrome.permissions?.request);
     if (canDetect) {
@@ -3594,7 +3580,7 @@ function wireGoogleCorner() {
     });
     editorPanel.appendChild(form);
 
-    switcherBody.append(manageSavedBtn, editorPanel);
+    switcherBody.appendChild(editorPanel);
     switcherCard.append(switcherToggle, switcherBody);
     accPop.appendChild(switcherCard);
 
