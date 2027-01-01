@@ -3359,13 +3359,17 @@ function wireGoogleCorner() {
       switcherToggle.setAttribute('aria-expanded', String(isOpen));
     });
 
-    // Saved Google Accounts — clicking redirects Google directly to that account via AccountChooser
+    // Return marker lets CineTab's local service worker bring the user straight back
+    // to chrome://newtab/ after Google finishes adding or switching an account.
+    const cinetabReturnUrl = 'https://www.google.com/?cinetab_return=1';
+
+    // Saved Google Accounts — clicking switches Google account and returns to CineTab
     accounts.forEach((acc, i) => {
       const row = document.createElement('a');
       row.className = 'gc-gacc-row';
       row.href = acc.email
-        ? `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(acc.email)}&continue=${encodeURIComponent('https://www.google.com/')}`
-        : `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent('https://www.google.com/')}`;
+        ? `https://accounts.google.com/AccountChooser?Email=${encodeURIComponent(acc.email)}&continue=${encodeURIComponent(cinetabReturnUrl)}`
+        : `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent(cinetabReturnUrl)}`;
       row.rel = 'noopener noreferrer';
 
       const dot = document.createElement('span');
@@ -3405,7 +3409,7 @@ function wireGoogleCorner() {
     // Add live Google AccountChooser link so users can view ALL signed-in Google accounts (personal, work, school)
     const chooserRow = document.createElement('a');
     chooserRow.className = 'gc-gacc-row';
-    chooserRow.href = 'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fwww.google.com%2F';
+    chooserRow.href = `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent(cinetabReturnUrl)}`;
     chooserRow.rel = 'noopener noreferrer';
     chooserRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.googleG}</span><div class="gc-acc-meta"><div class="gc-gacc-label">All signed-in Google accounts</div><div class="gc-acc-sub">Opens Google's account picker</div></div>`;
     switcherBody.appendChild(chooserRow);
@@ -3413,7 +3417,7 @@ function wireGoogleCorner() {
     // "+ Add another account" (official Google AddSession)
     const addSessionRow = document.createElement('a');
     addSessionRow.className = 'gc-gacc-row';
-    addSessionRow.href = 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F';
+    addSessionRow.href = `https://accounts.google.com/AddSession?continue=${encodeURIComponent(cinetabReturnUrl)}`;
     addSessionRow.rel = 'noopener noreferrer';
     addSessionRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
     switcherBody.appendChild(addSessionRow);

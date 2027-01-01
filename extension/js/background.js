@@ -16,6 +16,20 @@ function isFallbackNewTab(url) {
   );
 }
 
+function isCineTabReturnUrl(url) {
+  if (!url || !url.startsWith('https://')) return false;
+  try {
+    const u = new URL(url);
+    return (
+      /^www\.google\.[a-z.]{2,6}$/i.test(u.hostname) &&
+      u.pathname === '/' &&
+      u.searchParams.get('cinetab_return') === '1'
+    );
+  } catch {
+    return false;
+  }
+}
+
 function isAnyNewTab(url) {
   if (!url) return false;
   return (
@@ -76,7 +90,10 @@ chrome.tabs.onCreated.addListener((tab) => {
 
 chrome.tabs.onUpdated.addListener((tabId, changeInfo, tab) => {
   const targetUrl = changeInfo.url || tab?.url;
-  if ((changeInfo.status === 'loading' || changeInfo.url) && isFallbackNewTab(targetUrl)) {
+  if (
+    (changeInfo.status === 'loading' || changeInfo.url) &&
+    (isFallbackNewTab(targetUrl) || isCineTabReturnUrl(targetUrl))
+  ) {
     redirectTabToCineTab(tabId);
   }
 });
