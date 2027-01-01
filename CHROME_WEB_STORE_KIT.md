@@ -52,6 +52,7 @@ PRIVACY FIRST
 | `tabs` | Used locally only to switch fallback `chrome://new-tab-page` tabs back to `chrome://newtab/` after extension reloads or refreshes so CineTab stays active with a clean address bar. No URLs are stored, logged, or sent anywhere. |
 | `bookmarks` *(optional)* | Requested only when the user explicitly clicks "Import Chrome Bookmarks" to perform a one-time local import of their existing browser bookmarks. |
 | `history` *(optional)* | Requested only when the user explicitly clicks "Sync Chrome history" in the Google search dropdown to display their recent Google searches. |
+| `identity`, `identity.email` *(optional)* | Requested only when the user explicitly clicks "Detect my Chrome email" in the profile menu to show their own Chrome profile email and avatar initial locally. Never sent anywhere. |
 | `host_permissions` (`suggestqueries.google.com`) | Read-only requests to display live autocomplete suggestions inside the Google search bar dropdown as you type. |
 | **Single Purpose Statement** | Replaces Chrome's New Tab page with a customizable cinematic wallpaper canvas and local bookmark organizer. |
 

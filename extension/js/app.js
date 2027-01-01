@@ -3096,16 +3096,6 @@ function wireGoogleSearchBar() {
    ========================================================= */
 const GOOGLE_ACCOUNTS_KEY = 'cinetab_google_accounts_v1';
 
-function getSavedGoogleAccounts() {
-  const saved = readCachedJson(GOOGLE_ACCOUNTS_KEY, null);
-  if (Array.isArray(saved) && saved.length) return saved;
-  return [
-    { index: 0, label: 'Primary Gmail', email: 'Account 1 (/u/0)' },
-    { index: 1, label: 'Second Gmail', email: 'Account 2 (/u/1)' },
-    { index: 2, label: 'Third Gmail', email: 'Account 3 (/u/2)' }
-  ];
-}
-
 function isPlaceholderGoogleAccount(acc) {
   const email = String(acc?.email || '').trim();
   const label = String(acc?.label || '').trim();
@@ -3113,14 +3103,46 @@ function isPlaceholderGoogleAccount(acc) {
   return /^Account \d+ \(\/u\/\d+\)$/i.test(email) && /^(Primary|Second|Third) Gmail$/i.test(label);
 }
 
+function getSavedGoogleAccounts() {
+  const saved = readCachedJson(GOOGLE_ACCOUNTS_KEY, null);
+  if (!Array.isArray(saved)) return [];
+  // Strip any legacy placeholder rows ("Primary Gmail", "Second Gmail", "Third Gmail")
+  return saved.filter((acc) => !isPlaceholderGoogleAccount(acc));
+}
+
 function getPrimaryCustomGoogleAccount() {
-  return getSavedGoogleAccounts().find((acc) => !isPlaceholderGoogleAccount(acc)) || null;
+  return getSavedGoogleAccounts()[0] || null;
 }
 
 function getGoogleAccountInitial(acc) {
   if (!acc || isPlaceholderGoogleAccount(acc)) return '';
   const ch = String(acc.email || acc.label || '').trim().charAt(0).toUpperCase();
   return /[A-Z0-9]/.test(ch) ? ch : '';
+}
+
+async function detectChromeProfileEmail({ interactive = false } = {}) {
+  if (typeof chrome === 'undefined' || !chrome.permissions?.contains) return '';
+  const perms = ['identity', 'identity.email'];
+  let granted = await chrome.permissions.contains({ permissions: perms }).catch(() => false);
+  if (!granted && interactive) {
+    granted = await chrome.permissions.request({ permissions: perms }).catch(() => false);
+  }
+  if (!granted || !chrome.identity?.getProfileUserInfo) return '';
+  const info = await new Promise((resolve) => {
+    try {
+      chrome.identity.getProfileUserInfo({ accountStatus: 'ANY' }, (res) => resolve(res || {}));
+    } catch {
+      resolve({});
+    }
+  });
+  const email = String(info?.email || '').trim();
+  if (!email) return '';
+  const cur = getSavedGoogleAccounts();
+  const label = email.includes('@') ? email.split('@')[0] : email;
+  const filtered = cur.filter((a) => String(a.email || '').toLowerCase() !== email.toLowerCase());
+  const next = [{ index: 0, label, email, fromChrome: true }, ...filtered.map((a, idx) => ({ ...a, index: a.index === 0 ? idx + 1 : a.index }))];
+  writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
+  return email;
 }
 
 function wireGoogleCorner() {
@@ -3249,34 +3271,44 @@ function wireGoogleCorner() {
 
     const heroRow = document.createElement('div');
     heroRow.className = 'gc-hero-row';
+
+    const heroAvWrap = document.createElement('div');
+    heroAvWrap.className = 'gc-hero-avatar-wrap';
     const heroAv = document.createElement('span');
     heroAv.className = 'gc-hero-avatar';
     if (primaryInitial) {
       heroAv.textContent = primaryInitial;
-      heroAv.style.background = monogramColor(primary.email || primary.label);
+      heroAv.style.background = '#5b3f36';
       heroAv.style.color = '#fff';
     } else {
       heroAv.innerHTML = ICONS.userProfile;
     }
+    const editBadge = document.createElement('button');
+    editBadge.type = 'button';
+    editBadge.className = 'gc-hero-edit-badge';
+    editBadge.title = 'Add or switch email IDs';
+    editBadge.setAttribute('aria-label', 'Add or switch email IDs');
+    editBadge.innerHTML = ICONS.edit;
+    heroAvWrap.append(heroAv, editBadge);
 
     const heroMeta = document.createElement('div');
     heroMeta.className = 'gc-hero-meta';
     const heroName = document.createElement('div');
     heroName.className = 'gc-hero-name';
-    heroName.textContent = primary?.label || 'Your Google Account';
+    heroName.textContent = primary ? (primary.label || primary.email) : 'Google Account';
     const heroSub = document.createElement('div');
     heroSub.className = 'gc-hero-sub';
-    heroSub.textContent = primary?.email || 'Tap chevron to add your email';
+    heroSub.textContent = primary?.email || 'No email added yet';
     heroMeta.append(heroName, heroSub);
 
     const expandBtn = document.createElement('button');
     expandBtn.type = 'button';
     expandBtn.className = `gc-expand-btn${switcherOpen ? ' is-open' : ''}`;
-    expandBtn.title = 'Switch or add Gmail accounts';
-    expandBtn.setAttribute('aria-label', 'Switch or add Gmail accounts');
+    expandBtn.title = 'Switch or add Gmail IDs';
+    expandBtn.setAttribute('aria-label', 'Switch or add Gmail IDs');
     expandBtn.setAttribute('aria-expanded', String(switcherOpen));
     expandBtn.innerHTML = ICONS.chevronDown;
-    heroRow.append(heroAv, heroMeta, expandBtn);
+    heroRow.append(heroAvWrap, heroMeta, expandBtn);
 
     const managePill = document.createElement('a');
     managePill.className = 'gc-manage-pill';
@@ -3288,45 +3320,56 @@ function wireGoogleCorner() {
     switcherPanel.className = 'gc-switcher-panel';
     switcherPanel.hidden = !switcherOpen;
 
-    expandBtn.addEventListener('click', (e) => {
+    const toggleSwitcher = (e) => {
       e.stopPropagation();
       const isOpen = switcherPanel.hidden;
       switcherPanel.hidden = !isOpen;
       expandBtn.classList.toggle('is-open', isOpen);
       expandBtn.setAttribute('aria-expanded', String(isOpen));
-    });
+      if (isOpen) setTimeout(() => inp.focus(), 40);
+    };
+    expandBtn.addEventListener('click', toggleSwitcher);
+    editBadge.addEventListener('click', toggleSwitcher);
 
     const list = document.createElement('div');
     list.className = 'gc-acc-list';
-    accounts.forEach((acc, i) => {
-      const row = document.createElement('a');
-      row.className = 'gc-acc-row';
-      row.href = `https://mail.google.com/mail/u/${acc.index}/`;
-      row.rel = 'noopener noreferrer';
+    if (!accounts.length) {
+      const empty = document.createElement('p');
+      empty.className = 'gc-empty-acc';
+      empty.textContent = 'No Gmail IDs saved yet — detect your Chrome email or add below.';
+      list.appendChild(empty);
+    } else {
+      accounts.forEach((acc, i) => {
+        const row = document.createElement('a');
+        row.className = 'gc-acc-row';
+        row.href = `https://mail.google.com/mail/u/${acc.index}/`;
+        row.rel = 'noopener noreferrer';
 
-      const dot = document.createElement('span');
-      dot.className = 'gc-acc-dot';
-      dot.style.background = monogramColor(acc.email || acc.label || String(i));
-      const initial = getGoogleAccountInitial(acc);
-      dot.textContent = initial || String(acc.index + 1);
+        const dot = document.createElement('span');
+        dot.className = 'gc-acc-dot';
+        dot.style.background = monogramColor(acc.email || acc.label || String(i));
+        dot.textContent = getGoogleAccountInitial(acc) || String(acc.index + 1);
 
-      const meta = document.createElement('div');
-      meta.className = 'gc-acc-meta';
-      const lbl = document.createElement('div');
-      lbl.className = 'gc-acc-label';
-      lbl.textContent = acc.label || `Gmail #${acc.index + 1}`;
-      const sub = document.createElement('div');
-      sub.className = 'gc-acc-sub';
-      sub.textContent = acc.email || `mail.google.com/mail/u/${acc.index}/`;
-      meta.append(lbl, sub);
+        const meta = document.createElement('div');
+        meta.className = 'gc-acc-meta';
+        const lbl = document.createElement('div');
+        lbl.className = 'gc-acc-label';
+        lbl.textContent = acc.email || acc.label;
+        const sub = document.createElement('div');
+        sub.className = 'gc-acc-sub';
+        sub.textContent = acc.fromChrome ? 'Chrome profile · Open Gmail' : 'Open Gmail inbox';
+        meta.append(lbl, sub);
 
-      row.append(dot, meta);
+        const slot = document.createElement('span');
+        slot.className = 'gc-slot-badge';
+        slot.textContent = `/u/${acc.index}`;
 
-      if (accounts.length > 1) {
+        row.append(dot, meta, slot);
+
         const del = document.createElement('button');
         del.type = 'button';
         del.className = 'gc-acc-del';
-        del.title = 'Remove shortcut';
+        del.title = 'Remove email ID';
         del.innerHTML = ICONS.close;
         del.addEventListener('click', (e) => {
           e.preventDefault();
@@ -3337,16 +3380,36 @@ function wireGoogleCorner() {
           renderAccounts(true);
         });
         row.appendChild(del);
-      }
-      list.appendChild(row);
-    });
+        list.appendChild(row);
+      });
+    }
+
+    const canDetect = typeof chrome !== 'undefined' && Boolean(chrome.permissions?.request);
+    let detectBtn = null;
+    if (canDetect) {
+      detectBtn = document.createElement('button');
+      detectBtn.type = 'button';
+      detectBtn.className = 'gc-detect-btn';
+      detectBtn.innerHTML = `${ICONS.googleG}<span>Detect my Chrome email</span>`;
+      detectBtn.addEventListener('click', async (e) => {
+        e.stopPropagation();
+        const found = await detectChromeProfileEmail({ interactive: true });
+        if (found) {
+          updateAvatarLetter();
+          renderAccounts(true);
+          toast(`Connected ${found}`);
+        } else {
+          toast('No Chrome profile email found (add it below)');
+        }
+      });
+    }
 
     const form = document.createElement('form');
     form.className = 'gc-acc-add-form';
     const inp = document.createElement('input');
-    inp.type = 'text';
+    inp.type = 'email';
     inp.className = 'input';
-    inp.placeholder = 'Save your email ID label...';
+    inp.placeholder = 'Add Gmail ID (you@gmail.com)';
     const addBtn = document.createElement('button');
     addBtn.type = 'submit';
     addBtn.className = 'chip-btn accent';
@@ -3357,13 +3420,15 @@ function wireGoogleCorner() {
       const email = inp.value.trim();
       if (!email) return;
       const cur = getSavedGoogleAccounts();
-      const nextIdx = cur.length ? Math.max(...cur.map((a) => Number(a.index) || 0)) + 1 : 0;
+      const usedSlots = new Set(cur.map((a) => Number(a.index)));
+      let nextIdx = 0;
+      while (usedSlots.has(nextIdx)) nextIdx += 1;
       const label = email.includes('@') ? email.split('@')[0] : email;
       const next = [...cur, { index: nextIdx, label, email }];
       writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
       updateAvatarLetter();
       renderAccounts(true);
-      toast(`Added "${email}" (slot /u/${nextIdx})`);
+      toast(`Added ${email} (slot /u/${nextIdx})`);
     });
 
     const addSession = document.createElement('a');
@@ -3372,8 +3437,14 @@ function wireGoogleCorner() {
     addSession.rel = 'noopener noreferrer';
     addSession.textContent = '+ Add another Google account';
 
-    switcherPanel.append(list, form, addSession);
-    heroCard.append(heroRow, managePill, switcherPanel);
+    if (!primary && detectBtn) {
+      switcherPanel.append(list, form, addSession);
+      heroCard.append(heroRow, detectBtn, managePill, switcherPanel);
+    } else {
+      if (detectBtn) switcherPanel.append(detectBtn);
+      switcherPanel.append(list, form, addSession);
+      heroCard.append(heroRow, managePill, switcherPanel);
+    }
     accPop.appendChild(heroCard);
 
     // Helper for Google Account menu rows & grouped cards
@@ -3470,6 +3541,10 @@ function wireGoogleCorner() {
   });
 
   updateAvatarLetter();
+  // Silently refresh Chrome profile email if the user previously approved identity.email
+  detectChromeProfileEmail({ interactive: false }).then((found) => {
+    if (found) updateAvatarLetter();
+  }).catch(() => {});
 }
 
 /* =========================================================
