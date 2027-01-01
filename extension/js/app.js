@@ -2145,7 +2145,7 @@ function renderSettingsBody() {
         <button id="set-quick-search" type="button" class="toggle${s.showQuickSearch ? ' is-on' : ''}" aria-pressed="${s.showQuickSearch}"></button>
       </div>
       <div class="control-row">
-        <span>Gmail &amp; accounts corner</span>
+        <span>Google &amp; accounts corner</span>
         <button id="set-google-corner" type="button" class="toggle${s.showGoogleCorner !== false ? ' is-on' : ''}" aria-pressed="${s.showGoogleCorner !== false}"></button>
       </div>
       <div class="control-row">
@@ -3092,7 +3092,7 @@ function wireGoogleSearchBar() {
 }
 
 /* =========================================================
-   Top-Right Google Corner: Apps Grid & Google Account Switcher
+   Top-Right Google Corner: Apps Grid & Multi-Account Gmail Switcher
    ========================================================= */
 const GOOGLE_ACCOUNTS_KEY = 'cinetab_google_accounts_v1';
 
@@ -3402,13 +3402,13 @@ function wireGoogleCorner() {
       switcherBody.appendChild(row);
     });
 
-    // Official Google Account Chooser — lists ALL real signed-in Google accounts on Google's page
-    const allGoogleRow = document.createElement('a');
-    allGoogleRow.className = 'gc-gacc-row';
-    allGoogleRow.href = `https://accounts.google.com/AccountChooser?continue=${encodeURIComponent('https://www.google.com/')}`;
-    allGoogleRow.rel = 'noopener noreferrer';
-    allGoogleRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.userCircle}</span><span class="gc-gacc-label">All signed-in Google accounts</span>`;
-    switcherBody.appendChild(allGoogleRow);
+    // Add live Google AccountChooser link so users can view ALL signed-in Google accounts (personal, work, school)
+    const chooserRow = document.createElement('a');
+    chooserRow.className = 'gc-gacc-row';
+    chooserRow.href = 'https://accounts.google.com/AccountChooser?continue=https%3A%2F%2Fwww.google.com%2F';
+    chooserRow.rel = 'noopener noreferrer';
+    chooserRow.innerHTML = `<span class="gc-gacc-icon">${ICONS.googleG}</span><div class="gc-acc-meta"><div class="gc-gacc-label">All signed-in Google accounts</div><div class="gc-acc-sub">Opens Google's account picker</div></div>`;
+    switcherBody.appendChild(chooserRow);
 
     // "+ Add another account" (official Google AddSession)
     const addSessionRow = document.createElement('a');
@@ -3502,7 +3502,7 @@ function wireGoogleCorner() {
     const inp = document.createElement('input');
     inp.type = 'email';
     inp.className = 'input';
-    inp.placeholder = 'Account email (name@example.com)';
+    inp.placeholder = 'Account email (personal, work, or school)';
     const addBtn = document.createElement('button');
     addBtn.type = 'submit';
     addBtn.className = 'chip-btn accent';
@@ -3523,7 +3523,7 @@ function wireGoogleCorner() {
       writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
       updateAvatarLetter();
       renderAccounts(true, false);
-      toast(`Added ${label}`);
+      toast(`Added Google account: ${label}`);
     });
     editorPanel.appendChild(form);
 
