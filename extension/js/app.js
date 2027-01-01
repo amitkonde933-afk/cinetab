@@ -3466,21 +3466,11 @@ function wireGoogleCorner() {
       switcherBody.appendChild(row);
     });
 
-    // "+ Add another account" — opens inline Add form so the new account immediately appears with its icon & email
-    const addSessionRow = document.createElement('button');
-    addSessionRow.type = 'button';
+    // "+ Add another account" — redirects directly to Google's Sign in page (returns to CineTab after sign-in)
+    const addSessionRow = document.createElement('a');
     addSessionRow.className = 'gc-gacc-row';
-    addSessionRow.style.width = '100%';
-    addSessionRow.style.textAlign = 'left';
+    attachAccountReturnLink(addSessionRow, 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F');
     addSessionRow.innerHTML = `<span class="gc-gacc-icon is-add">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
-    addSessionRow.addEventListener('click', (e) => {
-      e.stopPropagation();
-      const willOpen = editorPanel.hidden;
-      editorPanel.hidden = !willOpen;
-      if (willOpen) {
-        setTimeout(() => nameInp.focus(), 40);
-      }
-    });
     switcherBody.appendChild(addSessionRow);
 
     // "Sign out of all accounts" (clears CineTab saved accounts + signs out via official Google Logout)
