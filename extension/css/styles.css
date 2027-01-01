@@ -3342,6 +3342,19 @@ body.scene-light .gc-acc-actions {
   gap: 6px;
 }
 
+.gc-acc-add-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 6px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+body.scene-light .gc-acc-add-stack {
+  border-top-color: rgba(20, 16, 14, 0.10);
+}
+
+.gc-acc-add-stack .input,
 .gc-acc-add-form .input {
   padding: 6px 10px;
   font-size: 12px;

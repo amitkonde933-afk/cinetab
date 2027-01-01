@@ -3114,9 +3114,23 @@ function getPrimaryCustomGoogleAccount() {
   return getSavedGoogleAccounts()[0] || null;
 }
 
+function formatNameFromEmail(email) {
+  const local = String(email || '').split('@')[0] || '';
+  const cleaned = local.replace(/\d+/g, ' ').replace(/[._-]+/g, ' ').trim();
+  if (!cleaned) return '';
+  return cleaned
+    .split(/\s+/)
+    .slice(0, 2)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(' ');
+}
+
 function getGoogleAccountInitial(acc) {
   if (!acc || isPlaceholderGoogleAccount(acc)) return '';
-  const ch = String(acc.email || acc.label || '').trim().charAt(0).toUpperCase();
+  // Always prefer the user's explicit first name over raw email prefix
+  const name = String(acc.label || '').trim();
+  const source = name || String(acc.email || '').trim();
+  const ch = source.charAt(0).toUpperCase();
   return /[A-Z0-9]/.test(ch) ? ch : '';
 }
 
@@ -3138,7 +3152,8 @@ async function detectChromeProfileEmail({ interactive = false } = {}) {
   const email = String(info?.email || '').trim();
   if (!email) return '';
   const cur = getSavedGoogleAccounts();
-  const label = email.includes('@') ? email.split('@')[0] : email;
+  const existing = cur.find((a) => String(a.email || '').toLowerCase() === email.toLowerCase());
+  const label = existing?.label || formatNameFromEmail(email) || email.split('@')[0];
   const filtered = cur.filter((a) => String(a.email || '').toLowerCase() !== email.toLowerCase());
   const next = [{ index: 0, label, email, fromChrome: true }, ...filtered.map((a, idx) => ({ ...a, index: a.index === 0 ? idx + 1 : a.index }))];
   writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
@@ -3354,10 +3369,10 @@ function wireGoogleCorner() {
         meta.className = 'gc-acc-meta';
         const lbl = document.createElement('div');
         lbl.className = 'gc-acc-label';
-        lbl.textContent = acc.email || acc.label;
+        lbl.textContent = acc.label || acc.email;
         const sub = document.createElement('div');
         sub.className = 'gc-acc-sub';
-        sub.textContent = acc.fromChrome ? 'Chrome profile · Open Gmail' : 'Open Gmail inbox';
+        sub.textContent = acc.email || (acc.fromChrome ? 'Chrome profile' : 'Open Gmail inbox');
         meta.append(lbl, sub);
 
         const slot = document.createElement('span');
@@ -3404,8 +3419,43 @@ function wireGoogleCorner() {
       });
     }
 
+    // Quick display-name editor for the active account so first-name initial is always exact
+    let renameForm = null;
+    if (primary) {
+      renameForm = document.createElement('form');
+      renameForm.className = 'gc-acc-add-form';
+      const nameEdit = document.createElement('input');
+      nameEdit.type = 'text';
+      nameEdit.className = 'input';
+      nameEdit.placeholder = 'Your first name (e.g. Amit)';
+      nameEdit.value = primary.label || '';
+      const saveNameBtn = document.createElement('button');
+      saveNameBtn.type = 'submit';
+      saveNameBtn.className = 'chip-btn';
+      saveNameBtn.textContent = 'Save name';
+      renameForm.append(nameEdit, saveNameBtn);
+      renameForm.addEventListener('submit', (e) => {
+        e.preventDefault();
+        const newName = nameEdit.value.trim();
+        if (!newName) return;
+        const cur = getSavedGoogleAccounts();
+        if (!cur.length) return;
+        cur[0] = { ...cur[0], label: newName };
+        writeCachedJson(GOOGLE_ACCOUNTS_KEY, cur);
+        updateAvatarLetter();
+        renderAccounts(true);
+        toast(`Profile updated to "${newName}" (${getGoogleAccountInitial(cur[0])})`);
+      });
+    }
+
     const form = document.createElement('form');
-    form.className = 'gc-acc-add-form';
+    form.className = 'gc-acc-add-stack';
+    const nameInp = document.createElement('input');
+    nameInp.type = 'text';
+    nameInp.className = 'input';
+    nameInp.placeholder = 'First name (optional, sets avatar letter)';
+    const emailRow = document.createElement('div');
+    emailRow.className = 'gc-acc-add-form';
     const inp = document.createElement('input');
     inp.type = 'email';
     inp.className = 'input';
@@ -3414,21 +3464,23 @@ function wireGoogleCorner() {
     addBtn.type = 'submit';
     addBtn.className = 'chip-btn accent';
     addBtn.textContent = 'Add';
-    form.append(inp, addBtn);
+    emailRow.append(inp, addBtn);
+    form.append(nameInp, emailRow);
     form.addEventListener('submit', (e) => {
       e.preventDefault();
       const email = inp.value.trim();
       if (!email) return;
+      const typedName = nameInp.value.trim();
       const cur = getSavedGoogleAccounts();
       const usedSlots = new Set(cur.map((a) => Number(a.index)));
       let nextIdx = 0;
       while (usedSlots.has(nextIdx)) nextIdx += 1;
-      const label = email.includes('@') ? email.split('@')[0] : email;
+      const label = typedName || formatNameFromEmail(email) || email.split('@')[0];
       const next = [...cur, { index: nextIdx, label, email }];
       writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
       updateAvatarLetter();
       renderAccounts(true);
-      toast(`Added ${email} (slot /u/${nextIdx})`);
+      toast(`Added ${label} (${email})`);
     });
 
     const addSession = document.createElement('a');
@@ -3441,6 +3493,7 @@ function wireGoogleCorner() {
       switcherPanel.append(list, form, addSession);
       heroCard.append(heroRow, detectBtn, managePill, switcherPanel);
     } else {
+      if (renameForm) switcherPanel.append(renameForm);
       if (detectBtn) switcherPanel.append(detectBtn);
       switcherPanel.append(list, form, addSession);
       heroCard.append(heroRow, managePill, switcherPanel);
