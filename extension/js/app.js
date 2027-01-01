@@ -3136,10 +3136,10 @@ function wireGoogleCorner() {
     const ch = getGoogleAccountInitial(primary);
     if (ch) {
       avatarLetter.textContent = ch;
-      avatarBtn.title = `${primary.email || primary.label} — switch Google accounts`;
+      avatarBtn.title = `Google Account\n${primary.email || primary.label}`;
     } else {
       avatarLetter.innerHTML = ICONS.userProfile;
-      avatarBtn.title = 'Google accounts & Gmail switcher — add your email label';
+      avatarBtn.title = 'Google Account\nClick to open menu or add your email';
     }
   };
 
@@ -3209,18 +3209,95 @@ function wireGoogleCorner() {
     appsPop.appendChild(moreWrap);
   };
 
-  const renderAccounts = () => {
+  const renderAccounts = (switcherOpen = false) => {
     const accounts = getSavedGoogleAccounts();
+    const primary = getPrimaryCustomGoogleAccount();
+    const primaryInitial = getGoogleAccountInitial(primary);
     accPop.innerHTML = '';
 
-    const title = document.createElement('div');
-    title.className = 'gc-acc-title';
-    title.textContent = 'Switch Gmail Accounts';
-    accPop.appendChild(title);
+    // 1. Topbar: mini avatar ring + active email (or "Google Account") + close button
+    const topbar = document.createElement('div');
+    topbar.className = 'gc-acc-topbar';
+    const topAv = document.createElement('span');
+    topAv.className = 'gc-acc-top-avatar';
+    const topAvIn = document.createElement('span');
+    topAvIn.className = 'gc-acc-top-avatar-in';
+    if (primaryInitial) topAvIn.textContent = primaryInitial;
+    else topAvIn.innerHTML = ICONS.userProfile;
+    topAv.appendChild(topAvIn);
+
+    const topEmail = document.createElement('span');
+    topEmail.className = 'gc-acc-top-email';
+    topEmail.textContent = primary?.email || 'Google Account';
+
+    const closeBtn = document.createElement('button');
+    closeBtn.type = 'button';
+    closeBtn.className = 'gc-acc-close';
+    closeBtn.title = 'Close';
+    closeBtn.setAttribute('aria-label', 'Close Google Account menu');
+    closeBtn.innerHTML = ICONS.close;
+    closeBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closeAll();
+    });
+    topbar.append(topAv, topEmail, closeBtn);
+    accPop.appendChild(topbar);
+
+    // 2. Hero account card + collapsible multi-account Gmail switcher + Manage pill
+    const heroCard = document.createElement('div');
+    heroCard.className = 'gc-menu-card gc-hero-card';
+
+    const heroRow = document.createElement('div');
+    heroRow.className = 'gc-hero-row';
+    const heroAv = document.createElement('span');
+    heroAv.className = 'gc-hero-avatar';
+    if (primaryInitial) {
+      heroAv.textContent = primaryInitial;
+      heroAv.style.background = monogramColor(primary.email || primary.label);
+      heroAv.style.color = '#fff';
+    } else {
+      heroAv.innerHTML = ICONS.userProfile;
+    }
+
+    const heroMeta = document.createElement('div');
+    heroMeta.className = 'gc-hero-meta';
+    const heroName = document.createElement('div');
+    heroName.className = 'gc-hero-name';
+    heroName.textContent = primary?.label || 'Your Google Account';
+    const heroSub = document.createElement('div');
+    heroSub.className = 'gc-hero-sub';
+    heroSub.textContent = primary?.email || 'Tap chevron to add your email';
+    heroMeta.append(heroName, heroSub);
+
+    const expandBtn = document.createElement('button');
+    expandBtn.type = 'button';
+    expandBtn.className = `gc-expand-btn${switcherOpen ? ' is-open' : ''}`;
+    expandBtn.title = 'Switch or add Gmail accounts';
+    expandBtn.setAttribute('aria-label', 'Switch or add Gmail accounts');
+    expandBtn.setAttribute('aria-expanded', String(switcherOpen));
+    expandBtn.innerHTML = ICONS.chevronDown;
+    heroRow.append(heroAv, heroMeta, expandBtn);
+
+    const managePill = document.createElement('a');
+    managePill.className = 'gc-manage-pill';
+    managePill.href = 'https://myaccount.google.com';
+    managePill.rel = 'noopener noreferrer';
+    managePill.innerHTML = `${ICONS.googleG}<span>Manage your Google Account</span>`;
+
+    const switcherPanel = document.createElement('div');
+    switcherPanel.className = 'gc-switcher-panel';
+    switcherPanel.hidden = !switcherOpen;
+
+    expandBtn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const isOpen = switcherPanel.hidden;
+      switcherPanel.hidden = !isOpen;
+      expandBtn.classList.toggle('is-open', isOpen);
+      expandBtn.setAttribute('aria-expanded', String(isOpen));
+    });
 
     const list = document.createElement('div');
     list.className = 'gc-acc-list';
-
     accounts.forEach((acc, i) => {
       const row = document.createElement('a');
       row.className = 'gc-acc-row';
@@ -3257,24 +3334,19 @@ function wireGoogleCorner() {
           const next = getSavedGoogleAccounts().filter((_, idx) => idx !== i);
           writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
           updateAvatarLetter();
-          renderAccounts();
+          renderAccounts(true);
         });
         row.appendChild(del);
       }
-
       list.appendChild(row);
     });
-    accPop.appendChild(list);
-
-    const actions = document.createElement('div');
-    actions.className = 'gc-acc-actions';
 
     const form = document.createElement('form');
     form.className = 'gc-acc-add-form';
     const inp = document.createElement('input');
     inp.type = 'text';
     inp.className = 'input';
-    inp.placeholder = 'Save email ID label...';
+    inp.placeholder = 'Save your email ID label...';
     const addBtn = document.createElement('button');
     addBtn.type = 'submit';
     addBtn.className = 'chip-btn accent';
@@ -3290,15 +3362,9 @@ function wireGoogleCorner() {
       const next = [...cur, { index: nextIdx, label, email }];
       writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
       updateAvatarLetter();
-      renderAccounts();
+      renderAccounts(true);
       toast(`Added "${email}" (slot /u/${nextIdx})`);
     });
-
-    const manage = document.createElement('a');
-    manage.className = 'gc-action-link';
-    manage.href = 'https://myaccount.google.com';
-    manage.rel = 'noopener noreferrer';
-    manage.textContent = 'Manage Google Account';
 
     const addSession = document.createElement('a');
     addSession.className = 'gc-action-link';
@@ -3306,8 +3372,66 @@ function wireGoogleCorner() {
     addSession.rel = 'noopener noreferrer';
     addSession.textContent = '+ Add another Google account';
 
-    actions.append(form, manage, addSession);
-    accPop.appendChild(actions);
+    switcherPanel.append(list, form, addSession);
+    heroCard.append(heroRow, managePill, switcherPanel);
+    accPop.appendChild(heroCard);
+
+    // Helper for Google Account menu rows & grouped cards
+    const makeMenuRow = (iconSvg, label, href, metaText = '') => {
+      const a = document.createElement('a');
+      a.className = 'gc-menu-row';
+      a.href = href;
+      a.rel = 'noopener noreferrer';
+      a.innerHTML = `<span class="gc-menu-ico">${iconSvg}</span><span class="gc-menu-label">${escapeHtml(label)}</span>${metaText ? `<span class="gc-menu-meta">${escapeHtml(metaText)}</span>` : ''}`;
+      return a;
+    };
+
+    const makeGroup = (rows) => {
+      const card = document.createElement('div');
+      card.className = 'gc-menu-card';
+      rows.forEach((r) => card.appendChild(r));
+      return card;
+    };
+
+    // 3. Search history & Delete last 30 minutes
+    accPop.appendChild(makeGroup([
+      makeMenuRow(ICONS.history, 'Search history', 'https://myactivity.google.com/product/search', 'Activity'),
+      makeMenuRow(ICONS.trashClock, 'Delete last 30 minutes', 'https://myactivity.google.com/product/search')
+    ]));
+
+    // 4. Search personalisation & Connected Content Apps
+    accPop.appendChild(makeGroup([
+      makeMenuRow(ICONS.sparkleDiamond, 'Search personalisation', 'https://myactivity.google.com/product/search/controls'),
+      makeMenuRow(ICONS.puzzle, 'Connected Content Apps', 'https://myaccount.google.com/connections')
+    ]));
+
+    // 5. Saves and Collections & Your Search profile
+    accPop.appendChild(makeGroup([
+      makeMenuRow(ICONS.bookmarkStack, 'Saves and Collections', 'https://www.google.com/interests/saved'),
+      makeMenuRow(ICONS.userCircle, 'Your Search profile', 'https://www.google.com/search/contributions/reviews')
+    ]));
+
+    // 6. SafeSearch, Language & More settings | Help split row
+    const prefsCard = document.createElement('div');
+    prefsCard.className = 'gc-menu-card';
+    prefsCard.append(
+      makeMenuRow(ICONS.shieldCheck, 'SafeSearch', 'https://www.google.com/safesearch'),
+      makeMenuRow(ICONS.globe, 'Language', 'https://www.google.com/preferences#languages')
+    );
+    const splitRow = document.createElement('div');
+    splitRow.className = 'gc-menu-split';
+    splitRow.append(
+      makeMenuRow(ICONS.settings, 'More settings', 'https://www.google.com/preferences'),
+      makeMenuRow(ICONS.helpCircle, 'Help', 'https://support.google.com/websearch')
+    );
+    prefsCard.appendChild(splitRow);
+    accPop.appendChild(prefsCard);
+
+    // 7. Footer: Privacy · Terms
+    const footer = document.createElement('div');
+    footer.className = 'gc-acc-footer';
+    footer.innerHTML = '<a href="https://policies.google.com/privacy" rel="noopener noreferrer">Privacy</a><span>·</span><a href="https://policies.google.com/terms" rel="noopener noreferrer">Terms</a>';
+    accPop.appendChild(footer);
   };
 
   const closeAll = () => {
