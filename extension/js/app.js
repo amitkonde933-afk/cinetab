@@ -3466,11 +3466,21 @@ function wireGoogleCorner() {
       switcherBody.appendChild(row);
     });
 
-    // "+ Add another account" (official Google AddSession → returns straight to CineTab)
-    const addSessionRow = document.createElement('a');
+    // "+ Add another account" — opens inline Add form so the new account immediately appears with its icon & email
+    const addSessionRow = document.createElement('button');
+    addSessionRow.type = 'button';
     addSessionRow.className = 'gc-gacc-row';
-    attachAccountReturnLink(addSessionRow, 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F');
+    addSessionRow.style.width = '100%';
+    addSessionRow.style.textAlign = 'left';
     addSessionRow.innerHTML = `<span class="gc-gacc-icon is-add">${ICONS.plus}</span><span class="gc-gacc-label">Add another account</span>`;
+    addSessionRow.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const willOpen = editorPanel.hidden;
+      editorPanel.hidden = !willOpen;
+      if (willOpen) {
+        setTimeout(() => nameInp.focus(), 40);
+      }
+    });
     switcherBody.appendChild(addSessionRow);
 
     // "Sign out of all accounts" (clears CineTab saved accounts + signs out via official Google Logout)
@@ -3568,17 +3578,29 @@ function wireGoogleCorner() {
       if (!email) return;
       const typedName = nameInp.value.trim();
       const cur = getSavedGoogleAccounts();
-      const usedSlots = new Set(cur.map((a) => Number(a.index)));
-      let nextIdx = 0;
-      while (usedSlots.has(nextIdx)) nextIdx += 1;
-      const label = typedName || formatNameFromEmail(email) || email.split('@')[0];
-      const next = [...cur, { index: nextIdx, label, email }];
+      const lower = email.toLowerCase();
+      const existingIdx = cur.findIndex((a) => String(a.email || '').trim().toLowerCase() === lower);
+      const label = typedName || (existingIdx >= 0 ? cur[existingIdx].label : '') || formatNameFromEmail(email) || email.split('@')[0];
+      let next;
+      if (existingIdx >= 0) {
+        next = cur.map((a, idx) => (idx === existingIdx ? { ...a, label, email } : a));
+      } else {
+        const usedSlots = new Set(cur.map((a) => Number(a.index)));
+        let nextIdx = 0;
+        while (usedSlots.has(nextIdx)) nextIdx += 1;
+        next = [...cur, { index: nextIdx, label, email }];
+      }
       writeCachedJson(GOOGLE_ACCOUNTS_KEY, next);
+      setActiveGoogleEmail(email);
       updateAvatarLetter();
       renderAccounts(true, false);
-      toast(`Added Google account: ${label}`);
+      toast(`Added ${label} (${email})`);
     });
-    editorPanel.appendChild(form);
+    const googleSignInLink = document.createElement('a');
+    googleSignInLink.className = 'gc-action-link';
+    attachAccountReturnLink(googleSignInLink, 'https://accounts.google.com/AddSession?continue=https%3A%2F%2Fwww.google.com%2F');
+    googleSignInLink.textContent = 'Sign in on Google too →';
+    editorPanel.append(form, googleSignInLink);
 
     switcherBody.appendChild(editorPanel);
     switcherCard.append(switcherToggle, switcherBody);
